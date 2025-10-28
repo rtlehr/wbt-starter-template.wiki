@@ -1,14 +1,23 @@
 animateMe
 
 slideInBottom
+
 slideInRight
+
 slideInTop
+
 slideInLeft
+
 slideOutLeft
+
 slideOutRight
+
 slideOutTop
+
 slideOutBottom
+
 fadeIn
+
 fadeOut
 
 

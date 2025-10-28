@@ -29,7 +29,7 @@ data-beginSound="waitAMinute"
 
 data-endSound="wow"
 
-data-beginfunction
+data-startFunction
 
-data-endfunction
+data-endFunction
 

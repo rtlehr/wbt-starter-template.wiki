@@ -1,328 +1,428 @@
-# Animation Class — Usage Guide
+# Animation Class Usage Guide
 
-This guide explains how to use the `Animation` class to animate elements in your Web‑Based Training (WBT) templates using jQuery + CSS transitions, with accessible defaults and optional **typewriter** and **zoom** effects.
-
-> **Quick start**
-> 1. Instantiate the class and call `setUpAnimation()` after your DOM/content is in place.
-> 2. Add `.animateMe` to any element you want animated and optionally add one or more animation classes, e.g. `.slideInLeft`, `.fadeIn`, `.zoomIn`, `.typewriter`.
-> 3. Trigger an animation with `playAnimation(selectorOrElement)` — can be chained via `data-chain`.
+This document explains how to use the custom `Animation` class for your WBT pages.
 
 ---
 
-## Table of Contents
-- [Initialization](#initialization)
-- [Core Concepts](#core-concepts)
-- [Supported Animation Behaviors](#supported-animation-behaviors)
-  - [Slide In / Slide / Slide Out](#slide-in--slide--slide-out)
-  - [Fade In / Fade Out](#fade-in--fade-out)
-  - [Zoom (scale) with Anchors](#zoom-scale-with-anchors)
-  - [Typewriter](#typewriter)
-- [Data Attributes Reference](#data-attributes-reference)
-- [Examples](#examples)
-  - [Simple Fade In](#simple-fade-in)
-  - [Slide In From Left then Chain Another](#slide-in-from-left-then-chain-another)
-  - [Zoom In from Bottom-Right](#zoom-in-from-bottom-right)
-  - [Zoom Out anchored at Top-Center](#zoom-out-anchored-at-top-center)
-  - [Typewriter with Speed](#typewriter-with-speed)
-  - [Combined: Slide + Fade + Zoom + Chain](#combined-slide--fade--zoom--chain)
-- [Accessibility Behavior](#accessibility-behavior)
-- [API](#api)
-- [Tips](#tips)
-- [Troubleshooting](#troubleshooting)
+## 1. Overview
+
+The `Animation` class lets you:
+- Animate any element with the `.animateMe` class.
+- Define **one or more animation steps** using a JSON array in `data-animation`.
+- Chain animations from one element to another.
+- Combine styles like slide, fade, zoom, and typewriter effects.
+- Respect user `prefers-reduced-motion` accessibility settings.
+- Keep per-element animation progress (no index mixing).
+
+You typically do **three things**:
+1. Include the `Animation` class in your project and create a `course.animation` instance.
+2. Call `setUpAnimation()` **after the page is loaded**.
+3. Use `course.playAnimation(...)` to run animations.
 
 ---
 
-## Initialization
+## 2. Basic Setup
+
+### 2.1 HTML Structure
+
+Add `.animateMe` to any element you want to animate. Example:
 
 ```html
-<!-- Typical container -->
-<div id="courseWindow">
-  <!-- animated items will go inside here -->
+<div class="row">
+  <div class="col-md-6" id="animationPane" style="overflow: hidden;">
+    <div id="animated"
+         class="animateMe"
+         data-animation='[
+           { "style": "slideInRight fadeIn", "duration": 1, "delay": 0, "chain": "#animatedTwo" },
+           { "style": "slideOutLeft fadeOut", "duration": 1, "delay": 0 }
+         ]'
+         data-animationPane="#animationPane"
+         style="background-color: aqua;">
+      ANIMATION
+    </div>
+  </div>
+
+  <div class="col-md-6">
+    <div id="animatedTwo"
+         class="animateMe"
+         data-animation='[
+           { "style": "slideInLeft fadeIn", "duration": 1, "delay": 0 }
+         ]'
+         style="background-color: yellowgreen;">
+      ANIMATION Two
+    </div>
+  </div>
 </div>
 ```
+
+### 2.2 JS Initialization
+
+Somewhere in your course bootstrap code (after jQuery and the `Animation` class are loaded):
 
 ```js
-// Assume `mqPhone` is a MediaQueryList that matches the phone breakpoint
-const course = window.course; // your app object that provides playSound(), etc.
-const pageInfo = {};          // optional meta if you use it
-const anim = new Animation(course, pageInfo);
+// Example: in your Course constructor or after page load
+course.animation = new Animation(course, {});
 
-// After your page content is rendered:
-anim.setUpAnimation();
-
-// Later (e.g., on page enter or button click):
-anim.playAnimation('.myIntroBlock'); // any selector or element
+// After page HTML is inserted and ready:
+course.animation.setUpAnimation();
 ```
 
-> **Note:** On phones (`mqPhone.matches === true`) the class exits early to avoid motion.
+You can then play animations using:
+
+```js
+course.animation.playAnimation("#animated");
+```
+
+If you expose a wrapper on `course` (e.g., `course.playAnimation = (...args) => course.animation.playAnimation(...args);`),
+you can keep using:
+
+```js
+course.playAnimation("#animated");
+```
 
 ---
 
-## Core Concepts
+## 3. Data Attributes and JSON Format
 
-- **Prepare** elements with `.animateMe` and optional animation classes (e.g., `.slideInLeft`, `.fadeIn`, `.zoomIn`, `.typewriter`).  
-- **Configure** with `data-*` attributes for timing (`data-duration`, `data-delay`), motion, chaining, sounds, and zoom/anchor settings.  
-- **Run** animations programmatically via `playAnimation(target)`; chaining is supported with `data-chain`.
+### 3.1 `data-animation`
 
-The class computes relative movement **inside an animation pane** (default `#courseWindow`), using element and container geometry.
+Each `.animateMe` element uses `data-animation` to define **one or more steps**.
+
+- A single step can be an object.
+- Multiple steps are an array of objects.
+- Each step can contain:
+
+| Property        | Type      | Required | Description                                                                                   |
+|-----------------|-----------|----------|-----------------------------------------------------------------------------------------------|
+| `style`         | string    | ✔        | Space-separated list of styles (e.g., `"slideInRight fadeIn"`).                              |
+| `duration`      | number    | ✖        | Duration in seconds. Defaults to `1` if not set.                                             |
+| `delay`         | number    | ✖        | Delay before starting, in seconds. Defaults to `0`.                                          |
+| `startFunction` | string    | ✖        | Name of global JS function to call at animation start.                                       |
+| `endFunction`   | string    | ✖        | Name of global JS function to call at animation end.                                         |
+| `chain`         | string    | ✖        | Selector (`#id` or `.class`) for the **next element** to animate after this step finishes.   |
+| `beginSound`    | string    | ✖        | Sound id passed to `course.playSound()` at start.                                            |
+| `endSound`      | string    | ✖        | Sound id passed to `course.playSound()` at end.                                              |
+| `scale`         | number    | ✖        | Zoom scale factor (used with `"zoom"` style).                                                |
+| `left`          | number    | ✖        | Final translate **X** in pixels. Usually auto-calculated from the style.                     |
+| `top`           | number    | ✖        | Final translate **Y** in pixels. Usually auto-calculated from the style.                     |
+| `opacity`       | number    | ✖        | Final opacity (0–1). Auto-set by `fadeIn` / `fadeOut` if not provided.                       |
+
+#### Example: Multiple Steps
+
+```html
+<div id="box" class="animateMe"
+     data-animation='[
+       { "style": "slideInLeft fadeIn",  "duration": 1, "delay": 0               },
+       { "style": "slideOutBottom",      "duration": 0.8, "delay": 0.2           }
+     ]'>
+  Hello
+</div>
+```
+
+### 3.2 `data-animationPane`
+
+`data-animationPane` defines the container whose width/height are used to compute slide distances.
+
+```html
+<div id="pane" style="overflow:hidden;">
+  <div id="box"
+       class="animateMe"
+       data-animation='[{"style":"slideInRight"}]'
+       data-animationPane="#pane">
+    Slide in within this pane
+  </div>
+</div>
+```
+
+If not provided, it defaults to `#courseWindow`.
 
 ---
 
-## Supported Animation Behaviors
+## 4. Supported Styles and Directions
 
-### Slide In / Slide / Slide Out
+All styles are **case-insensitive** and can be combined in `style` with spaces.
 
-**Slide In** (element starts out of view and moves in):
-- `.slideInLeft`
-- `.slideInRight`
-- `.slideInTop`
-- `.slideInBottom`
+### 4.1 Slide In
 
-**Slide** (element moves within the pane):
-- `.slideLeft`
-- `.slideRight`
-- `.slideTop`
-- `.slideBottom`
+- `"slideInLeft"` – slides in from the **left**, moving right.
+- `"slideInRight"` – slides in from the **right**, moving left.
+- `"slideInTop"` – slides in from the **top**, moving down.
+- `"slideInBottom"` – slides in from the **bottom**, moving up.
 
-**Slide Out** (element exits the pane):
-- `.slideOutLeft`
-- `.slideOutRight`
-- `.slideOutTop`
-- `.slideOutBottom`
+The element ends at its natural position inside the pane.
 
-### Fade In / Fade Out
-- `.fadeIn` (initial opacity set to 0; will animate to visible)
-- `.fadeOut` (animates to opacity 0 and hides/focus-blocks at end)
+### 4.2 Slide Out (from Current Position)
 
-### Zoom (scale) with Anchors
+These use the element’s **current transform** and move straight off-screen:
 
-- Use `.zoomIn` or `.zoomOut` **or** set `data-zoom` directly (either works).  
-- Set `data-zoom="<number>"` where `2` is 200%, `0.5` is 50%, etc.  
-- Control the **anchor** (i.e., `transform-origin`) using either:
-  - Per-axis: `data-horizontalAnchor="left|center|right"` and  
-    `data-verticleAnchor="top|center|bottom"` *(supports both `verticle` and `vertical` spellings)*
-  - **Legacy combined:** `data-anchor="left-top|right-top|left-bottom|right-bottom|center"`
+- `"slideOutLeft"` – moves left and off the pane horizontally.
+- `"slideOutRight"` – moves right and off the pane horizontally.
+- `"slideOutTop"` – moves up and off the pane vertically.
+- `"slideOutBottom"` – moves down and off the pane vertically.
 
-> The scale is composed with translate as: `scale(s) translate(x, y)` so that **translate distances are not scaled**.
+These never move diagonally unless you combine them with conflicting custom `left`/`top`.  
+They **preserve the orthogonal axis** (e.g., slideOutTop keeps the current X, only changes Y).
 
-### Typewriter
+### 4.3 Fade
 
-- Add `.typewriter` to run a progressive text reveal on the element’s text content.
-- Optional `data-cps="<chars per second>"` to set the typing speed. If omitted, the typing uses the `data-duration` to infer speed.  
-- During typing, the full text is preserved in `aria-label` and the visible portion is updated inside an internal `<span class="tw-txt" aria-hidden="true">` for screen reader sanity.
+- `"fadeIn"` – sets initial opacity to 0, and animates to 1 (unless overridden).
+- `"fadeOut"` – animates opacity to 0.
 
----
+You can use them alone or combined with any slide style:
 
-## Data Attributes Reference
-
-General timing:
-- `data-duration="0.6"` — total animation duration (seconds). Default: `1` in setup, or `0.6` in play fallback.
-- `data-delay="0.2"` — delay before animation starts (seconds). Default: `0`.
-
-Sounds:
-- `data-beginSound="idOrKey"` — played at animation start.
-- `data-endSound="idOrKey"` — played at animation end.
-
-Callbacks:
-- `data-startFunction="globalFnName"` — called with the element at start.
-- `data-endFunction="globalFnName"` — called with the element at end.
-
-Chaining:
-- `data-chain=".selectorOrId"` — runs `playAnimation()` on this target after the current animation ends.
-
-Container / pane:
-- `data-animationPane="#courseWindow"` — container selector used to compute movement bounds. Defaults to `#courseWindow`.
-
-Opacity (implicit via classes):
-- `.fadeIn` sets initial opacity `0` (will animate to visible).
-- `.fadeOut` animates to `0`.
-
-Slide directions (implicit via classes):
-- `.slideInLeft|Right|Top|Bottom`
-- `.slideLeft|Right|Top|Bottom`
-- `.slideOutLeft|Right|Top|Bottom`
-
-Typewriter:
-- `.typewriter` — enables typing effect.
-- `data-cps="25"` — characters per second (optional; overrides duration-based timing).
-
-Zoom (scale):
-- `.zoomIn` / `.zoomOut` — mark the element as using zoom behavior (optional if you set `data-zoom`).
-- `data-zoom="2"` — target scale (2 = 200%). If omitted but `.zoomIn/.zoomOut` is present, scale defaults to `1` (no-op) unless you provide it.
-- **Anchor — per-axis (preferred)**
-  - `data-horizontalAnchor="left|center|right"`
-  - `data-verticleAnchor="top|center|bottom"` *(also accepts `data-verticalAnchor`)*
-- **Anchor — legacy single value (optional)**
-  - `data-anchor="left-top|right-top|left-bottom|right-bottom|center"`
-
-> If both per-axis and legacy are present, **per-axis wins**. If none are present, anchor defaults to `center` (`50% 50%`).
-
----
-
-## Examples
-
-### Simple Fade In
-
-```html
-<div class="animateMe myIntroBlock fadeIn"
-     data-duration="0.6"
-     data-delay="0.1">
-  Welcome to the course!
-</div>
-
-<script>
-anim.setUpAnimation();
-anim.playAnimation('.myIntroBlock');
-</script>
+```json
+{ "style": "slideInRight fadeIn", "duration": 1 }
+{ "style": "slideOutBottom fadeOut", "duration": 0.8 }
 ```
 
-### Slide In From Left then Chain Another
+### 4.4 Typewriter
+
+- `"typewriter"` – reveals text one character at a time.
+
+Usage:
 
 ```html
-<div id="firstBlock"
-     class="animateMe slideInLeft fadeIn"
-     data-duration="0.8"
-     data-delay="0.1"
-     data-chain="#secondBlock">
-  First content
+<div id="tw" class="animateMe"
+     data-animation='[
+       { "style": "typewriter fadeIn", "duration": 2 }
+     ]'>
+  This text will type itself.
 </div>
-
-<div id="secondBlock"
-     class="animateMe slideInBottom"
-     data-duration="0.7">
-  Second content
-</div>
-
-<script>
-anim.setUpAnimation();
-anim.playAnimation('#firstBlock'); // #secondBlock will auto-play after
-</script>
 ```
 
-### Zoom In from Bottom-Right
+The class automatically:
+- Saves the full text in `data-tw-full`.
+- Creates a `<span class="tw-txt">` to display the typing.
+- Respects reduced-motion (shows full text instantly).
+
+You can override typing speed with `data-cps` (characters per second):
 
 ```html
-<div id="photo"
-     class="animateMe zoomIn fadeIn"
-     data-zoom="1.6"
-     data-horizontalAnchor="right"
-     data-verticleAnchor="bottom"
-     data-duration="0.9"
-     data-delay="0.15">
-  <img src="hero.jpg" alt="Resort beach view">
+<div id="tw2" class="animateMe"
+     data-cps="30"
+     data-animation='[{"style":"typewriter"}]'>
+  Faster typing...
 </div>
-
-<script>
-anim.setUpAnimation();
-anim.playAnimation('#photo');
-</script>
 ```
 
-### Zoom Out anchored at Top-Center
+### 4.5 Zoom
+
+To zoom, you can:
+
+- Include `"zoom"` in `style` and use `scale`:
+- Or add a `.zoom` class/`data-zoom` on the element.
 
 ```html
-<div id="logo"
-     class="animateMe zoomOut"
-     data-zoom="0.5"
+<div id="zoomBox" class="animateMe zoom"
+     data-animation='[
+       { "style": "slideInBottom zoom fadeIn", "scale": 1.2, "duration": 1 }
+     ]'>
+  Zoom-in slide
+</div>
+```
+
+You can also set `data-horizontalAnchor` and `data-verticleAnchor` (or `data-verticalAnchor`) to control `transform-origin`:
+
+- `data-horizontalAnchor="left|center|right"`
+- `data-verticleAnchor="top|center|bottom"`
+
+Example:
+
+```html
+<div id="zoomFromBottomCenter"
+     class="animateMe zoom"
      data-horizontalAnchor="center"
-     data-verticalAnchor="top"
-     data-duration="0.6">
-  <img src="logo.svg" alt="Brand logo">
+     data-verticleAnchor="bottom"
+     data-animation='[{"style":"zoom fadeIn", "scale":1.5}]'>
+  Anchored zoom
 </div>
-
-<script>
-anim.setUpAnimation();
-anim.playAnimation('#logo');
-</script>
 ```
 
-### Typewriter with Speed
+---
+
+## 5. Playing Animations
+
+### 5.1 Basic Call
+
+```js
+course.playAnimation("#animated");
+```
+
+- Looks up the element.
+- Uses its **current step index** (stored per element).
+- Plays that step.
+- Automatically advances the index for the next call.
+
+### 5.2 Explicit Step Index
+
+You can jump to a specific step index (0-based):
+
+```js
+// Play step 0
+course.playAnimation("#animated", 0);
+
+// Play step 1
+course.playAnimation("#animated", 1);
+```
+
+The internal index is clamped to the range `0 ... (steps - 1)`.
+
+### 5.3 Per-Element Index Tracking
+
+Each element keeps its own index:
+
+- Stored as `data('_animIndex')` (jQuery data).
+- Also mirrored as `data-currentIndex` (HTML attribute) for debugging.
+
+So multiple elements can be animated independently without indices getting mixed up.
+
+---
+
+## 6. Chaining Animations
+
+Use `chain` in a step to trigger another element when that step finishes:
 
 ```html
-<h2 id="title"
-    class="animateMe typewriter fadeIn"
-    data-cps="24"          <!-- 24 characters per second -->
-    data-duration="2"      <!-- also used for fade timing -->
-    data-delay="0.2">
-  Welcome to Orientation
-</h2>
+<div id="box1" class="animateMe"
+     data-animation='[
+       { "style": "slideInLeft fadeIn", "duration":1, "chain":"#box2" },
+       { "style": "slideOutRight fadeOut", "duration":0.8 }
+     ]'>
+  First
+</div>
 
-<script>
-anim.setUpAnimation();
-anim.playAnimation('#title');
-</script>
+<div id="box2" class="animateMe"
+     data-animation='[
+       { "style": "slideInRight fadeIn", "duration":1 }
+     ]'>
+  Second
+</div>
 ```
 
-### Combined: Slide + Fade + Zoom + Chain
+When `box1` step 0 ends, `playAnimation("#box2")` is automatically called.
+
+You can still manually call `course.playAnimation("#box1")` again later to run the next step.
+
+---
+
+## 7. Start/End Functions and Sounds
+
+### 7.1 Start / End Functions
+
+Each step can call **global functions** on start/end:
 
 ```html
-<div id="pic"
-     class="animateMe slideInRight zoomIn fadeIn"
-     data-zoom="1.3"
-     data-horizontalAnchor="left"
-     data-verticleAnchor="center"
-     data-duration="1.0"
-     data-delay="0.1"
-     data-chain="#caption">
-  <img src="team.jpg" alt="Team photo">
+<div id="animated"
+     class="animateMe"
+     data-animation='[
+       {
+         "style": "slideInBottom fadeIn",
+         "duration": 1,
+         "startFunction": "onInStart",
+         "endFunction": "onInEnd"
+       }
+     ]'>
+  ...
 </div>
+```
 
-<div id="caption"
-     class="animateMe typewriter"
-     data-duration="2"  <!-- used to compute typing speed if data-cps not given -->
-     data-delay="0.0">
-  Meet the resort staff you’ll work with every day.
+In JS:
+
+```js
+function onInStart(el) {
+  console.log("Animation started on:", el.id);
+}
+
+function onInEnd(el) {
+  console.log("Animation ended on:", el.id);
+  // Example: trigger next step
+  course.playAnimation("#animated");
+}
+```
+
+- Functions must be reachable on `window` (global scope).
+- The element DOM node is passed as the first argument.
+
+### 7.2 Sounds
+
+If your `course` object supports `playSound(id)` and `stopSound(id)`,
+you can specify `beginSound` and `endSound` per step:
+
+```html
+<div id="withSound"
+     class="animateMe"
+     data-animation='[
+       {
+         "style": "slideInRight fadeIn",
+         "duration": 1,
+         "beginSound": "whooshIn",
+         "endSound": "ding"
+       }
+     ]'>
+  With sound
+</div>
+```
+
+- `beginSound` is played at animation start.
+- `endSound` is played at animation end.
+- If reduced motion is on, sounds still play but the animation jumps to the end state.
+
+---
+
+## 8. Accessibility & Reduced Motion
+
+- The class checks `prefers-reduced-motion: reduce` at construction.
+- If enabled:
+  - Animations skip transitions and jump to the final state.
+  - Typewriter instantly shows the full text.
+- Elements that become fully hidden (`opacity === 0`) are:
+  - Marked `aria-hidden="true"` and removed from tab order.
+- `_setHiddenForA11y` also preserves and restores original `tabindex` values.
+
+This keeps the experience more accessible for users who prefer reduced motion or use screen readers.
+
+---
+
+## 9. Notes & Tips
+
+1. Always call `setUpAnimation()` after the page’s DOM and layout are ready
+   (after your page content is injected and visible).
+2. Use `data-animationPane` to ensure slide distances are computed against the correct container.
+3. Combine styles thoughtfully:
+   - Common combos: `slideInRight fadeIn`, `slideOutBottom fadeOut`, `typewriter fadeIn`.
+4. Use `data-currentIndex` in your browser dev tools to debug what step each element is on.
+5. You can still use old class-based styles (e.g., `.slideInRight`) if you omit `style` in step 0,
+   but **JSON `style` is preferred** going forward.
+
+---
+
+## 10. Minimal Working Example
+
+```html
+<div id="animationPane" style="overflow:hidden; position:relative;">
+  <div id="animated"
+       class="animateMe"
+       data-animationPane="#animationPane"
+       data-animation='[
+         { "style": "slideInRight fadeIn", "duration": 1, "delay": 0 },
+         { "style": "slideOutLeft fadeOut", "duration": 1, "delay": 0.5 }
+       ]'
+       style="position:absolute; background:#4caf50; color:#fff; padding:10px;">
+    Hello Animation
+  </div>
 </div>
 
 <script>
-anim.setUpAnimation();
-anim.playAnimation('#pic'); // then #caption types in
+  // After page content is ready
+  course.animation = new Animation(course, {});
+  course.animation.setUpAnimation();
+
+  // First step: slide in
+  course.animation.playAnimation("#animated");
+
+  // Later: play next step (slide out)
+  // course.animation.playAnimation("#animated");
 </script>
 ```
 
----
-
-## Accessibility Behavior
-
-- When an element is hidden (e.g., ends with `.fadeOut` or opacity 0), it receives `aria-hidden="true"` and **all focusable descendants get `tabindex="-1"`** to keep keyboard users out of offscreen content. Previous `tabindex` values are remembered and restored when the element becomes visible again.
-- **Typewriter** uses `aria-label` to expose the full text to assistive tech while visually revealing characters.
-- **Reduced motion**: If the user prefers reduced motion (`prefers-reduced-motion: reduce`), animations skip transitions; typewriter instantly reveals full text, and callbacks still fire.
-
----
-
-## API
-
-### `setUpAnimation()`
-Pre-computes initial offsets and target values, sets `data-animation` JSON for each `.animateMe` element, and ensures visibility. Also prepares typewriter nodes and sets `transform-origin` for zoom based on the anchor data.
-
-### `playAnimation(target)`
-Runs the animation for the given element (selector string or jQuery element). Applies CSS transitions for `transform` and `opacity`, runs start/end callbacks, plays sounds, and supports chaining via `data-chain`.
-
-### `parseAnimationJSON($el)`
-Internal: Normalizes and parses the `data-animation` JSON payload produced during setup.
-
----
-
-## Tips
-
-- **Order of transforms matters**: The class applies `scale(...) translate(...)` so that translate distances aren’t scaled by zoom.
-- Use `data-animationPane` if your element’s motion should be computed relative to a different container than `#courseWindow`.
-- For sequences, prefer **chaining** multiple small animations over one long one for better responsiveness.
-- You can implement custom easing by adding `data-easing="ease|ease-in|cubic-bezier(...)"` and reading it in your fork (the class currently defaults to `linear`, but you can extend it similarly to duration/delay).
-
----
-
-## Troubleshooting
-
-- **Nothing happens on mobile**: The class bails out when `mqPhone.matches === true`. Confirm your media query or run on a non-phone breakpoint.
-- **Transition didn’t fire**: A safety timer triggers `transitionend` as a guard; ensure you’re not repeatedly toggling styles mid‑animation.
-- **Zoom origin feels off**: Verify your anchor attributes. Per-axis wins:
-  - `data-horizontalAnchor="left|center|right"`
-  - `data-verticleAnchor="top|center|bottom"` (or `data-verticalAnchor`)
-- **Text jumps with typewriter**: Avoid nested inline tags inside the typing node; the class replaces the element’s text with a single span.
-
----
-
-## License / Attribution
-
-This documentation describes the `Animation` class as provided in your WBT project, extended with **zoom** and **per‑axis anchor** support (`data-horizontalAnchor`, `data-verticleAnchor`/`data-verticalAnchor`). Adjust and reuse within your codebase as needed.
+This should give you a clean reference for integrating and using the `Animation` class in your WBT templates.

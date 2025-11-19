@@ -109,7 +109,7 @@ Below is a complete HTML example showing how to:
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 
   <!-- Animation Class -->
-  <script src="core/js/core.js"></script>
+  <script src="animation.js"></script>
 
   <style>
     #box {

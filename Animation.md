@@ -31,222 +31,181 @@ Your project must include:
 <script src="core/js/core.js"></script>
 ```
 
----
+# Animation JSON Reference
 
-# 🧩 How Animations Work
-
-Each animatable element contains:
-
-1. The class **`animateMe`**
-2. A reference to the container using **`data-animationpane`**
-3. A transform anchor using **`data-transformorigin`**
-4. A JSON animation list using **`data-animation`**
-
-Each item in the `data-animation` JSON array is **one animation step**.
-
-Example:
-
-```json
-[
-  { "type": "slideDown", "duration": 1 },
-  { "type": "slideRight", "duration": 1 },
-  { "type": "slideUp", "duration": 1 },
-  { "type": "slideLeft", "duration": 1 }
-]
-```
-
-Every time `playAnimation()` is called, the system plays the *next* step and automatically loops back to the beginning.
-
----
-
-# ⚙️ Available Animation Types
-
-Common animation keywords:
-
-| Movement | Description |
-|---------|-------------|
-| `slideInLeft`, `slideInRight` | Slide into the pane |
-| `slideOutLeft`, `slideOutRight` | Slide out of the pane |
-| `slideLeft`, `slideRight` | Move left/right relative to current position |
-| `slideUp`, `slideDown` | Move up/down relative to current position |
-| `fadeIn`, `fadeOut` | Adjust opacity |
-| `scale` | Change size |
-
-Optional properties within each step:
-
-| Property | Purpose |
-|----------|---------|
-| `duration` | Time in seconds |
-| `delay` | Delay before animation starts |
-| `ease` | GSAP easing (e.g., `"power2.out"`) |
-| `sFunction` | Function to call when animation starts |
-| `eFunction` | Function to call when animation ends |
-| `chain` | Element selector to animate immediately afterward |
-| `moveFactor` | Percentage of movement (1 = full, 0.5 = half) |
-
----
-
-# 🚀 Basic Usage Example
-
-Below is a complete HTML example showing how to:
-
-- Create an animation box
-- Define multi-step animations
-- Initialize the system
-- Trigger animations on button click
+Each animatable element uses the `data-animation` attribute to define **one or more animation steps**.
 
 ```html
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <title>GSAP Animation Class Demo</title>
-
-  <!-- jQuery -->
-  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-
-  <!-- GSAP -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-
-  <!-- Animation Class -->
-  <script src="animation.js"></script>
-
-  <style>
-    #box {
-      width: 120px;
-      height: 80px;
-      background: #3498db;
-      color: #fff;
-      border-radius: 8px;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      position: relative;
-    }
-    #animParent {
-      position: relative;
-      height: 400px;
-      width: 600px;
-      border: 1px solid #aaa;
-      margin-bottom: 20px;
-    }
-  </style>
-</head>
-
-<body>
-
-<h1>Animation Class Demo</h1>
-
-<div id="animParent">
-  <div id="box"
-       class="animateMe"
-       data-animationpane="#animParent"
-       data-transformorigin="center"
-       data-animation='[
-         { "type": "slideDown", "sFunction": "pageStartFunction", "eFunction": "pageEndFunction" },
-         { "type": "slideRight" },
-         { "type": "slideUp" },
-         { "type": "slideLeft" }
-       ]'>
-    Animate me
-  </div>
+<div class="animateMe"
+     data-animationpane="#animParent"
+     data-transformorigin="center"
+     data-animation='[
+       { "type": "slideDown fadeIn", "duration": 1 },
+       { "type": "slideRight", "duration": 1.2 },
+       { "type": "slideUp", "duration": 0.8 },
+       { "type": "slideLeft", "duration": 0.8 }
+     ]'>
+  Animate me
 </div>
-
-<button id="playBtn">Play Animation</button>
-
-<script>
-  // Initialize animation system
-  $(function () {
-
-    const animation = new Animation(null, null);
-
-    // Prepare all .animateMe elements
-    animation.initAnimations();
-
-    $("#playBtn").on("click", function () {
-      animation.playAnimation("#box");
-    });
-  });
-
-  function pageStartFunction() {
-    console.log("Start function called");
-  }
-
-  function pageEndFunction() {
-    console.log("End function called");
-  }
-</script>
-
-</body>
-</html>
 ```
+
+- `data-animation` is a **JSON array**.  
+- Each **object** in the array is **one animation step**.  
+- Every time `playAnimation()` is called, the **next step** is used.  
+  When it reaches the last step, it loops back to the first.
 
 ---
 
-# 🔄 Resetting an Element
+## Step Object Structure
 
-You can instantly reset any animated element to its original position:
-
-```js
-animation.resetToOrigin("#box");
-```
-
-This uses the position stored during `initAnimations()`.
-
----
-
-# 🔗 Chaining Animations
-
-To automatically trigger another animation when one finishes:
+Each step is a JSON object:
 
 ```json
 {
-  "type": "slideDown",
+  "type": "slideDown fadeIn scale",
+  "duration": 1,
+  "delay": 0.2,
+  "ease": "power2.out",
+  "moveFactor": 0.5,
+  "sAmount": 1.5,
+  "sFunction": "myStartFunction",
+  "eFunction": "myEndFunction",
   "chain": "#otherElement"
 }
 ```
 
+### Required
+
+| Field | Type   | Description |
+|-------|--------|-------------|
+| `type` | string | What the animation does. Can contain one or more keywords like `"slideDown fadeIn"` |
+
+### Optional
+
+| Field       | Type    | Default       | Description |
+|-------------|---------|---------------|-------------|
+| `duration`  | number  | `1`           | Time in seconds for this step |
+| `delay`     | number  | `0`           | Time in seconds to wait before starting this step |
+| `ease`      | string  | `"power1.out"` | GSAP easing function name |
+| `moveFactor`| number  | `1`           | How far to move toward the target (1 = full, 0.5 = half) |
+| `sAmount`   | number  | `1`           | New scale amount when `type` includes `"scale"` |
+| `sFunction` | string  | `null`        | Name of a global function to call when the animation starts |
+| `eFunction` | string  | `null`        | Name of a global function to call when the animation ends |
+| `chain`     | string  | `null`        | Selector of another element to animate when this step finishes |
+
 ---
 
-# 🔉 Start & End Callbacks
+## Supported `type` Keywords
 
-You can run JavaScript functions when animations begin or end:
+You can combine type keywords in one string, e.g. `"slideDown fadeIn"` or `"slideOutRight scale"`.
+
+### Slide In
+Move from outside the pane **back to home**:
+
+- `slideInLeft`
+- `slideInRight`
+- `slideInUp`
+- `slideInDown`
+
+### Slide Out
+Move **outside** the pane completely:
+
+- `slideOutLeft`
+- `slideOutRight`
+- `slideOutUp`
+- `slideOutDown`
+
+### Slide (Partial)
+Partial movement **inside** the pane using `moveFactor`:
+
+- `slideLeft`
+- `slideRight`
+- `slideUp`
+- `slideDown`
+
+### Fade
+- `fadeIn`
+- `fadeOut`
+
+### Scale  
+- `scale` (uses `sAmount`)
+
+---
+
+## Easing Options
+
+Common GSAP ease values:
+
+- `power1.out` (default)
+- `power2.out`
+- `power3.inOut`
+- `sine.out`
+- `back.out`
+- `bounce.out`
+- `elastic.out`
+
+---
+
+## Start & End Functions
 
 ```json
 {
-  "type": "slideRight",
-  "sFunction": "myStartFunction",
-  "eFunction": "myEndFunction"
+  "type": "slideRight fadeIn",
+  "sFunction": "onIntroStart",
+  "eFunction": "onIntroEnd"
 }
 ```
 
----
+Functions must exist on `window`:
 
-# 🎚️ Easing Options
-
-Useful GSAP easing values:
-
-- `"power1.out"`
-- `"power2.out"`
-- `"power3.inOut"`
-- `"sine.out"`
-- `"back.out"`
-- `"bounce.out"`
-- `"elastic.out"`
-
----
-
-# 🎯 Move Factor (Partial Movement)
-
-To move only part of the total distance:
-
-```json
-{ "type": "slideRight", "moveFactor": 0.5 }
+```js
+function onIntroStart() { console.log("Intro start"); }
+function onIntroEnd()   { console.log("Intro end"); }
 ```
 
 ---
 
-# 📚 Summary
+## Chaining
 
-The Animation class provides a simple, flexible system for sliding, fading, scaling, and sequencing UI animations.  
-All animation behavior is defined through easy‑to‑read HTML attributes and JSON, making it ideal for both novice and experienced developers.
+```json
+{
+  "type": "slideOutLeft",
+  "chain": "#nextBox"
+}
+```
+
+When step finishes:
+
+```js
+animation.playAnimation("#nextBox");
+```
+
+---
+
+## Element Attributes
+
+### **data-animationpane**
+Defines the boundaries for slides:
+
+```html
+<div data-animationpane="#animParent">
+```
+
+### **data-transformorigin**
+Controls how scaling shifts movement.
+
+Supported values:
+
+- top-left, top-center, top-right  
+- center-left, center, center-right  
+- bottom-left, bottom-center, bottom-right  
+
+Example:
+
+```html
+<div data-transformorigin="bottom-right">
+```
+
+---
+
+This reference explains everything needed to configure animations using the `Animation` class.

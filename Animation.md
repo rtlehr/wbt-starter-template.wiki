@@ -248,5 +248,6 @@ You do **not** need to write your own jQuery for basic click-to-animate behavior
 
 <button id="playBox">Play Box Animation</button>
 
+---
 
 This reference explains everything needed to configure animations using the `Animation` class.

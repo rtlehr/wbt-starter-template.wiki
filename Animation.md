@@ -207,5 +207,46 @@ Example:
 ```
 
 ---
+## 🔘 Button Triggers with `data-playbutton`
+
+To make an element play its animation when a button is clicked — **without writing custom JavaScript** — you can use the `data-playbutton` attribute.
+
+### How it works
+
+On any `.animateMe` element, add:
+
+- `data-playbutton="#buttonId"`
+
+When `Animation.initAnimations()` runs, it will:
+
+1. Look for `data-playbutton` on each `.animateMe`.
+2. Attach a click handler to that button.
+3. When the button is clicked, it calls `playAnimation()` for that element.
+
+You do **not** need to write your own jQuery for basic click-to-animate behavior.
+
+### Example
+
+```html
+<div id="animParent" style="position: relative; height: 400px; width: 600px; border: 1px solid #ccc;">
+
+  <div id="box"
+       class="animateMe"
+       data-animationpane="#animParent"
+       data-transformorigin="center"
+       data-playbutton="#playBox"
+       data-animation='[
+         { "type": "slideInRight fadeIn", "duration": 1 },
+         { "type": "slideDown",          "duration": 1 },
+         { "type": "slideLeft",          "duration": 1 },
+         { "type": "slideUp",            "duration": 1 }
+       ]'>
+    Animate me
+  </div>
+
+</div>
+
+<button id="playBox">Play Box Animation</button>
+
 
 This reference explains everything needed to configure animations using the `Animation` class.
